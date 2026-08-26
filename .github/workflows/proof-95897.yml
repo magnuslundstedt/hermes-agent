@@ -8,12 +8,20 @@ permissions:
 jobs:
   selftest-pipe-drain:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - name: Run -SelfTestPipeDrain
+        id: selftest
         shell: cmd
+        timeout-minutes: 10
         env:
           HERMES_UPDATE_STEP_IDLE_SECONDS: '20'
           HERMES_SELFTEST_HOLD_SECONDS: '60'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop-update/windows.ps1 -SelfTestPipeDrain
+      - name: Dump hand-off log (timeline, survives a hang)
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:TEMP 'logs\desktop-update-handoff.log'
+          if (Test-Path $log) { Get-Content $log } else { Write-Host "no handoff log at $log" }
