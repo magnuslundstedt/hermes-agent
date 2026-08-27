@@ -11,17 +11,20 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - name: Run -SelfTestPipeDrain
-        id: selftest
+      - name: Arm run A - parent envs (IDLE=20 HOLD=60) via python pipe
+        id: arma
         shell: cmd
-        timeout-minutes: 10
-        env:
-          HERMES_UPDATE_STEP_IDLE_SECONDS: '20'
-          HERMES_SELFTEST_HOLD_SECONDS: '60'
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop-update/windows.ps1 -SelfTestPipeDrain
-      - name: Dump hand-off log (timeline, survives a hang)
-        if: always()
+        timeout-minutes: 9
+        continue-on-error: true
+        run: python scripts\desktop-update\proof-95897-driver.py A HERMES_UPDATE_STEP_IDLE_SECONDS=20 HERMES_SELFTEST_HOLD_SECONDS=60
+      - name: Arm run B - pytest control envs (GRACE=3 IDLE=3 HOLD=45)
+        id: armb
+        shell: cmd
+        timeout-minutes: 9
+        continue-on-error: true
+        run: python scripts\desktop-update\proof-95897-driver.py B HERMES_UPDATE_PIPE_DRAIN_SECONDS=3 HERMES_UPDATE_STEP_IDLE_SECONDS=3 HERMES_SELFTEST_HOLD_SECONDS=45
+      - name: Verdict
         shell: pwsh
         run: |
-          $log = Join-Path $env:TEMP 'logs\desktop-update-handoff.log'
-          if (Test-Path $log) { Get-Content $log } else { Write-Host "no handoff log at $log" }
+          Write-Host "FINAL-MARKER armA=${{ steps.arma.outcome }} armB=${{ steps.armb.outcome }}"
+          if ('${{ steps.arma.outcome }}' -ne 'success') { exit 1 }
